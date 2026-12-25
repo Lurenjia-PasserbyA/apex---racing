@@ -1,0 +1,32 @@
+[package]
+name = "apex"
+version = "0.1.0"
+edition = "2021"
+description = "《弯心》— 3D 学科融合技能赛车游戏（Bevy 原型）"
+
+[dependencies]
+bevy = "0.20.1"
+avian3d = "0.8.0"
+serde = { version = "1", features = ["derive"] }
+ron = "0.8"
+
+# 高画质可选光追路径（Solari）。默认关闭：低/中画质与 WASM 不使用。
+# 启用方式: cargo build --release --features solari
+[features]
+default = []
+solari = ["dep:bevy_solari"]
+
+[dependencies.bevy_solari]
+version = "0.20"
+optional = true
+
+[profile.release]
+opt-level = 2
+debug = false
+lto = "thin"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
