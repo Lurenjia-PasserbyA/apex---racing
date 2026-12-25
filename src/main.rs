@@ -109,6 +109,7 @@ fn main() {
                 setup.mode = team::RaceModeKind::VsAi;
             }
         });
+        app.insert_resource(HeadlessSecs(secs));
         app.add_systems(OnEnter(game::AppState::Racing), (start_race_headless, spawn_track_geometry_bridge).chain());
         app.add_systems(Update, headless_exit);
         app.add_systems(Update, report_standings.run_if(move |t: Res<Time>| t.elapsed_secs() > secs - 0.5));
@@ -447,9 +448,13 @@ fn cleanup_race(
     clock.segment = 0;
 }
 
+/// 无头模拟运行秒数（--headless 参数）
+#[derive(Resource)]
+struct HeadlessSecs(f32);
+
 /// 无头退出
-fn headless_exit(time: Res<Time>, mut exit: MessageWriter<AppExit>) {
-    if time.elapsed_secs() > 25.0 {
+fn headless_exit(time: Res<Time>, secs: Res<HeadlessSecs>, mut exit: MessageWriter<AppExit>) {
+    if time.elapsed_secs() > secs.0 {
         exit.write(AppExit::Success);
     }
 }
@@ -457,9 +462,14 @@ fn headless_exit(time: Res<Time>, mut exit: MessageWriter<AppExit>) {
 /// 无头结算报告
 fn report_standings(
     track: Option<Res<track::TrackRes>>,
+    mut printed: Local<bool>,
     q: Query<(&vehicle::VehicleKind, &track::TrackProgress, &vehicle::VehicleStats, Option<&ai::AiBrain>), With<vehicle::Vehicle>>,
 ) {
+    if *printed {
+        return;
+    }
     let Some(track) = track else { return };
+    *printed = true;
     let mut rows: Vec<(String, f32, u32, bool)> = q
         .iter()
         .map(|(k, p, _s, brain)| {

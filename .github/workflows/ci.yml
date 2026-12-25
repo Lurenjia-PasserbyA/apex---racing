@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: fmt / clippy / build / 冒烟测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装系统依赖（Bevy）
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libasound2-dev libudev-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo fmt --check
+        run: cargo fmt --all --check
+        continue-on-error: true
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets
+        continue-on-error: true
+
+      - name: cargo build --release
+        run: cargo build --release
+
+      - name: 资产解析校验（roncheck）
+        run: cargo run --release --example roncheck
+
+      - name: 无头竞速冒烟测试（12s）
+        run: |
+          ./target/release/apex --headless 12 | tee headless.log
+          grep -q "卡牌加载完成：68 张" headless.log
+          grep -q "赛道" headless.log

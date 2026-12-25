@@ -1,0 +1,69 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-linux:
+    name: 构建 Linux 二进制
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装系统依赖（Bevy）
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libasound2-dev libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 构建
+        run: cargo build --release
+      - name: 打包
+        run: |
+          mkdir dist
+          cp target/release/apex dist/apex-linux-x86_64
+          cp -r assets dist/
+          (cd dist && tar czf ../apex-linux-x86_64.tar.gz .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-linux-x86_64
+          path: apex-linux-x86_64.tar.gz
+
+  build-windows:
+    name: 构建 Windows 二进制
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 构建
+        run: cargo build --release
+      - name: 打包
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Copy-Item target/release/apex.exe dist/apex-windows-x86_64.exe
+          Copy-Item -Recurse assets dist/assets
+          Compress-Archive -Path dist/* -DestinationPath apex-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-windows-x86_64
+          path: apex-windows-x86_64.zip
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "apex-*"
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apex-linux-x86_64.tar.gz
+            apex-windows-x86_64.zip
